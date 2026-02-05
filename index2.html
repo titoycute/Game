@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BiPSU Duck Hunt Arcade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        :root {
+            /* BiPSU Inspired Palette */
+            --bipsu-blue: #003366;
+            --bipsu-gold: #FFD700;
+            --duck-green: #2e7d32;
+            --retro-white: #f0f0f0;
+        }
+
+        body {
+            margin: 0;
+            background-color: #000;
+            font-family: 'Press+Start+2P', cursive;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            /* Blue Sky to Green Grass Gradient */
+            background: linear-gradient(to bottom, var(--bipsu-blue) 0%, var(--bipsu-blue) 70%, var(--duck-green) 70%, var(--duck-green) 100%);
+        }
+
+        /* CRT Scanline Effect */
+        body::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 10;
+            background-size: 100% 4px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .main-container {
+            position: relative;
+            z-index: 20;
+            text-align: center;
+            background: rgba(0, 20, 40, 0.9); /* Darker BiPSU Blue transparency */
+            padding: 3rem;
+            border: 6px solid var(--bipsu-gold);
+            box-shadow: 12px 12px 0px #000;
+            max-width: 850px;
+            width: 95%;
+        }
+
+        .university-header {
+            color: var(--bipsu-gold);
+            font-size: 0.6rem;
+            margin-bottom: 1rem;
+            letter-spacing: 2px;
+        }
+
+        .title-card h1 {
+            font-size: 2.2rem;
+            color: var(--retro-white);
+            text-shadow: 4px 4px var(--bipsu-blue);
+            margin-bottom: 1.5rem;
+            line-height: 1.4;
+        }
+
+        .mode-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .mode-card {
+            border: 4px solid #ffffff;
+            padding: 1.5rem;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-decoration: none;
+            color: white;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .mode-card:hover {
+            border-color: var(--bipsu-gold);
+            transform: translateY(-5px);
+            background: rgba(255, 215, 0, 0.1);
+        }
+
+        .mode-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            filter: drop-shadow(3px 3px 0px #000);
+        }
+
+        .mode-title {
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+            color: var(--bipsu-gold);
+        }
+
+        .mode-desc {
+            font-size: 0.55rem;
+            line-height: 1.8;
+            color: #ccc;
+            margin-bottom: 1.5rem;
+        }
+
+        .start-btn {
+            background: var(--bipsu-blue);
+            border: 3px solid var(--bipsu-gold);
+            padding: 12px 20px;
+            font-size: 0.7rem;
+            color: var(--bipsu-gold);
+            box-shadow: 4px 4px 0px #000;
+        }
+
+        .mode-card:hover .start-btn {
+            background: var(--bipsu-gold);
+            color: var(--bipsu-blue);
+            border-color: #fff;
+        }
+
+        footer {
+            margin-top: 2rem;
+            font-size: 0.5rem;
+            color: #ffffff;
+            text-shadow: 1px 1px #000;
+            z-index: 20;
+            text-align: center;
+        }
+
+        @media (max-width: 640px) {
+            .mode-grid { grid-template-columns: 1fr; }
+            .title-card h1 { font-size: 1.2rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <div class="university-header">BILIRAN PROVINCE STATE UNIVERSITY</div>
+        
+        <div class="title-card">
+            <h1>DUCK HUNT<br>CAMPUS EDITION</h1>
+        </div>
+
+        <div class="mode-grid">
+            <a href="GroupMakerV2.html" class="mode-card">
+                <div class="mode-icon">🦅</div>
+                <div class="mode-title">GROUP MAKER</div>
+                <p class="mode-desc">Organize students into groups using the legendary retro hunter engine.</p>
+                <div class="start-btn">LOAD MODULE</div>
+            </a>
+
+            <a href="Test1.html" class="mode-card">
+                <div class="mode-icon">🎯</div>
+                <div class="mode-title">RANDOM PICKER</div>
+                <p class="mode-desc">Pick individual targets for recitations or questions with the wheel of fate.</p>
+                <div class="start-btn">START SESSION</div>
+            </a>
+        </div>
+    </div>
+
+    <footer>
+        PROUDLY DEVELOPED FOR THE BiPSU COMMUNITY<br>
+        INSERT DISKETTE TO CONTINUE
+    </footer>
+
+    <script>
+        const cards = document.querySelectorAll('.mode-card');
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playHoverSound() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle'; // Softer retro sound
+            osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5 note
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        cards.forEach(card => {
+            card.addEventListener('mouseenter', playHoverSound);
+        });
+    </script>
+</body>
+</html>

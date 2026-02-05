@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BiPSU Duck Hunt Arcade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        :root {
+            --bipsu-blue: #003366;
+            --bipsu-gold: #FFD700;
+            --duck-green: #2e7d32;
+            --dirt-brown: #795548;
+            --retro-white: #f0f0f0;
+            --sky-blue: #64b5f6;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--sky-blue);
+
+            
+           display: block;
+            /* Updated to use the RPG Pixel Art background */
+            background-image: url('bg_field.gif');
+            background-size: cover;
+            background-position: center; 
+            font-family: 'Press+Start+2P', cursive;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            position: relative;
+
+            
+        }
+
+        
+
+        /* --- PIXEL CLOUDS --- */
+        .cloud-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 40%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .cloud {
+            position: absolute;
+            width: 120px;
+            height: 40px;
+            background: white;
+            filter: drop-shadow(4px 4px 0px rgba(0,0,0,0.1));
+            animation: cloudFly linear infinite;
+        }
+
+        /* CSS-only Pixel Cloud Shape */
+        .cloud::before {
+            content: '';
+            position: absolute;
+            top: -20px;
+            left: 20px;
+            width: 40px;
+            height: 20px;
+            background: white;
+            box-shadow: 40px 0px 0px white;
+        }
+
+        @keyframes cloudFly {
+            from { transform: translateX(-200px); }
+            to { transform: translateX(100vw); }
+        }
+
+        /* --- PIXEL DUCK RENDERER --- */
+        .duck-container {
+            position: absolute;
+            z-index: 5;
+            animation: flyPath 15s infinite linear;
+            pointer-events: none;
+        }
+
+        .pixel-duck {
+            width: 32px;
+            height: 32px;
+            transform: scale(2.5);
+            image-rendering: pixelated;
+        }
+
+        .duck-sprite {
+            width: 1px;
+            height: 1px;
+            background: transparent;
+            /* Precise Duck Hunt Color Mapping */
+            box-shadow: 
+                /* Head & Neck (Green & White) */
+                8px 2px #000, 9px 2px #000, 10px 2px #000,
+                7px 3px #000, 8px 3px #2ecc71, 9px 3px #2ecc71, 10px 3px #2ecc71, 11px 3px #000,
+                7px 4px #000, 8px 4px #2ecc71, 9px 4px #fff, 10px 4px #2ecc71, 11px 4px #000,
+                7px 5px #000, 8px 5px #2ecc71, 9px 5px #2ecc71, 10px 5px #2ecc71, 11px 5px #000,
+                8px 6px #000, 9px 6px #fff, 10px 6px #fff, 11px 6px #000,
+                /* Body (Browns) */
+                5px 7px #000, 6px 7px #000, 7px 7px #000, 12px 7px #000,
+                4px 8px #000, 5px 8px #795548, 6px 8px #795548, 7px 8px #795548, 8px 8px #795548, 9px 8px #795548, 10px 8px #795548, 11px 8px #795548, 12px 8px #795548, 13px 8px #000,
+                4px 9px #000, 5px 9px #795548, 6px 9px #795548, 7px 9px #795548, 8px 9px #795548, 9px 9px #795548, 10px 9px #795548, 11px 9px #795548, 12px 9px #795548, 13px 9px #000,
+                5px 10px #000, 6px 10px #795548, 7px 10px #795548, 8px 10px #795548, 9px 10px #795548, 10px 10px #795548, 11px 10px #000,
+                /* Wings (Animated-ish via flap) */
+                2px 8px #000, 3px 8px #000,
+                1px 9px #000, 2px 9px #795548, 3px 9px #795548,
+                1px 10px #000, 2px 10px #795548, 3px 10px #795548,
+                2px 11px #000, 3px 11px #000;
+            animation: flap 0.3s infinite alternate;
+        }
+
+        @keyframes flap {
+            from { transform: translateY(0); }
+            to { transform: translateY(-4px); }
+        }
+
+        @keyframes flyPath {
+            0% { left: -10%; top: 20%; transform: scaleX(1); }
+            45% { left: 110%; top: 10%; transform: scaleX(1); }
+            50% { left: 110%; top: 10%; transform: scaleX(-1); }
+            95% { left: -10%; top: 30%; transform: scaleX(-1); }
+            100% { left: -10%; top: 20%; transform: scaleX(1); }
+        }
+
+        /* --- PIXEL BUILDING BACKGROUND --- */
+        .pixel-bg {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .ground {
+            width: 100%;
+            height: 30vh;
+            background: var(--duck-green);
+            border-top: 8px solid #1b5e20;
+            position: relative;
+        }
+        
+        .dirt {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 10vh;
+            background: var(--dirt-brown);
+            border-top: 4px solid #3e2723;
+        }
+
+        .building-container {
+            position: relative;
+            width: 600px;
+            height: 280px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            margin-bottom: -10px;
+        }
+
+        .wing {
+            width: 180px;
+            height: 160px;
+            background: var(--bipsu-blue);
+            border: 6px solid #000;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            padding: 15px;
+            gap: 12px;
+        }
+
+        .window {
+            background: #fff;
+            border: 3px solid #000;
+            height: 25px;
+        }
+
+        .center-block {
+            width: 200px;
+            height: 220px;
+            background: var(--bipsu-blue);
+            border: 6px solid var(--bipsu-gold);
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .clock-tower {
+            position: absolute;
+            top: -100px;
+            width: 70px;
+            height: 100px;
+            background: var(--bipsu-gold);
+            border: 4px solid #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .clock {
+            width: 34px;
+            height: 34px;
+            background: white;
+            border: 3px solid #000;
+            position: relative;
+        }
+
+        /* --- UI ELEMENTS --- */
+        .main-container {
+            position: relative;
+            z-index: 50;
+            text-align: center;
+            background: rgba(0, 32, 64, 0.95);
+            padding: 2.5rem;
+            border: 6px solid var(--bipsu-gold);
+            box-shadow: 12px 12px 0px #000;
+            max-width: 800px;
+            width: 90%;
+            margin-bottom: 5vh;
+        }
+
+        .university-header {
+            color: var(--bipsu-gold);
+            font-size: 0.6rem;
+            margin-bottom: 1rem;
+            letter-spacing: 2px;
+        }
+
+        .title-card h1 {
+            font-size: 2.2rem;
+            color: var(--retro-white);
+            text-shadow: 4px 4px #000;
+            margin-bottom: 1.5rem;
+        }
+
+        .mode-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .mode-card {
+            border: 4px solid #ffffff;
+            padding: 1.5rem;
+            text-decoration: none;
+            color: white;
+            background: rgba(255, 255, 255, 0.05);
+            transition: 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .mode-card:hover {
+            border-color: var(--bipsu-gold);
+            transform: translateY(-5px);
+            background: rgba(255, 215, 0, 0.1);
+        }
+
+        .start-btn {
+            background: var(--bipsu-blue);
+            border: 3px solid var(--bipsu-gold);
+            padding: 10px 20px;
+            font-size: 0.7rem;
+            color: var(--bipsu-gold);
+            margin-top: 15px;
+            display: block;
+            box-shadow: 4px 4px 0px #000;
+        }
+
+        /* CRT Effects */
+        body::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.05) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.02), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.02));
+            z-index: 100;
+            background-size: 100% 4px, 3px 100%;
+            pointer-events: none;
+        }
+
+        @media (max-width: 640px) {
+            .mode-grid { grid-template-columns: 1fr; }
+            .building-container { transform: scale(0.5); }
+            .title-card h1 { font-size: 1.4rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Floating Clouds -->
+    <div class="cloud-container">
+        <div class="cloud" style="top: 15%; left: 10%; animation-duration: 40s;"></div>
+        <div class="cloud" style="top: 35%; left: 40%; animation-duration: 60s; animation-delay: -20s;"></div>
+        <div class="cloud" style="top: 10%; left: 70%; animation-duration: 50s; animation-delay: -10s;"></div>
+    </div>
+
+    <!-- Pixel Duck Animation -->
+    <div class="duck-container">
+        <div class="pixel-duck">
+            <div class="duck-sprite"></div>
+        </div>
+    </div>
+
+    <!-- Pixel Art Background Layer -->
+    <div class="pixel-bg">
+        <div class="building-container">
+            <div class="wing">
+                <div class="window"></div><div class="window"></div><div class="window"></div>
+                <div class="window"></div><div class="window"></div><div class="window"></div>
+            </div>
+            <div class="center-block">
+                <div class="clock-tower"><div class="clock"></div></div>
+                <div style="width: 70px; height: 90px; background: white; margin-top: auto; border: 4px solid #000; border-bottom: none;"></div>
+            </div>
+            <div class="wing">
+                <div class="window"></div><div class="window"></div><div class="window"></div>
+                <div class="window"></div><div class="window"></div><div class="window"></div>
+            </div>
+        </div>
+        <div class="ground">
+            <div class="dirt"></div>
+        </div>
+    </div>
+
+    <!-- UI Layer -->
+    <div class="main-container">
+        <div class="university-header">BILIRAN PROVINCE STATE UNIVERSITY</div>
+        
+        <div class="title-card">
+            <h1>BIPSU ARCADE</h1>
+        </div>
+
+        <div class="mode-grid">
+            <a href="GroupMakerV2.html" class="mode-card">
+                <div style="font-size: 2rem; margin-bottom: 10px;">🦅</div>
+                <div style="color: var(--bipsu-gold); margin-bottom: 10px; font-size: 0.8rem;">GROUP MAKER</div>
+                <div style="font-size: 0.45rem; color: #ccc; line-height: 1.6;">SQUAD FORMATION ENGINE</div>
+                <div class="start-btn">BOOT</div>
+            </a>
+
+            <a href="NamepickerV3.html" class="mode-card">
+                <div style="font-size: 2rem; margin-bottom: 10px;">🎯</div>
+                <div style="color: var(--bipsu-gold); margin-bottom: 10px; font-size: 0.8rem;">RANDOM PICKER</div>
+                <div style="font-size: 0.45rem; color: #ccc; line-height: 1.6;">TARGET ACQUISITION</div>
+                <div class="start-btn">EXECUTE</div>
+            </a>
+        </div>
+    </div>
+
+    <footer style="z-index: 50; margin-top: 10px; font-size: 0.5rem; text-align: center;">
+        © 2026 BiPSU STCS - NAME PICKER
+    </footer>
+
+</body>
+</html>

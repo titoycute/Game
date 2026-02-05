@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Duck Hunt Random Name Picker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Press+Start+2P', cursive;
+            user-select: none;
+        }
+
+        #game-canvas {
+            display: block;
+            background: linear-gradient(to bottom, #64b5f6 0%, #64b5f6 70%, #4caf50 70%, #4caf50 100%);
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .panel {
+            pointer-events: auto;
+            background: rgba(0, 0, 0, 0.432);
+            border: 6px solid #fff;
+            color: #fff;
+            padding: 40px;
+            text-align: center;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+        }
+
+        #setup-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 500;
+        }
+
+        textarea {
+            font-family: monospace;
+            width: 100%;
+            max-width: 500px;
+            height: 150px;
+            margin: 10px 0;
+            padding: 15px;
+            background: #2222222d;
+            color: #0f0;
+            border: 3px solid #555;
+            font-size: 14px;
+            outline: none;
+        }
+
+        button {
+            background: #ff5722;
+            color: white;
+            padding: 15px 30px;
+            border: 4px solid #bf360c;
+            cursor: pointer;
+            font-family: 'Press+Start+2P', cursive;
+            font-size: 14px;
+            transition: all 0.1s;
+        }
+
+        button:hover {
+            background: #ff7043;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        /* Result Popup Styling */
+        #winner-popup {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            z-index: 400;
+            width: 90%;
+            max-width: 800px;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #winner-popup.active {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        #winner-name {
+            font-size: 4rem; 
+            line-height: 1.2;
+            margin: 40px 0;
+            color: #00ff00;
+            text-shadow: 4px 4px #0000002a, 0 0 20px #00ff00;
+            animation: pulse 1s infinite;
+            word-wrap: break-word;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.05); filter: brightness(1.5); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+
+        /* Question Wheel Styling */
+        #wheel-container {
+            position: absolute;
+            right: 40px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 250px;
+            height: 250px;
+            pointer-events: auto;
+            z-index: 50;
+            display: none;
+        }
+
+        #wheel-canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 6px solid #fff;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            background: #fff;
+            cursor: pointer;
+        }
+
+        .wheel-pointer {
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 30px solid #ff0000;
+            z-index: 60;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));
+        }
+
+        /* New Central Question Header */
+        #selected-question-box {
+            position: absolute;
+            top: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 1100px;
+            background: rgba(0, 0, 0, 0.253);
+            border: 6px solid #ffeb3b;
+            color: white;
+            padding: 35px 20px;
+            text-align: center;
+            display: none;
+            z-index: 200;
+            box-shadow: 0 0 40px rgba(255, 235, 59, 0.6);
+        }
+
+        #question-label {
+            color: #ffeb3b;
+            font-size: 14px;
+            letter-spacing: 4px;
+            margin-bottom: 25px;
+            display: block;
+            opacity: 0.8;
+        }
+
+        #question-text {
+            font-size: 3rem; /* Increased size significantly */
+            line-height: 1.2;
+            display: block;
+            text-transform: uppercase;
+            text-shadow: 3px 3px 0px #00000054;
+            word-wrap: break-word;
+        }
+
+        .status-bar {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            color: white;
+            font-size: 12px;
+            text-shadow: 2px 2px #0000003f;
+        }
+
+        @media (max-width: 800px) {
+            #question-text { font-size: 1.5rem; }
+            #winner-name { font-size: 2rem; }
+            #wheel-container { width: 150px; height: 150px; right: 10px; }
+            #selected-question-box { top: 20px; padding: 20px 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Setup Screen -->
+    <div id="setup-screen" class="ui-overlay">
+        <div class="panel">
+            <h1 class="text-xl mb-4">DUCK PICKER</h1>
+            <div class="flex gap-4 mb-4">
+                <div class="flex-1">
+                    <p class="text-[10px] mb-2">NAMES (ONE PER LINE)</p>
+                    <textarea id="name-input">Names Here</textarea>
+                </div>
+                <div class="flex-1">
+                    <p class="text-[10px] mb-2">QUESTIONS (ONE PER LINE)</p>
+                    <textarea id="question-input">Questions Here</textarea>
+                </div>
+            </div>
+            <button onclick="startGame()">PICK A NAME!</button>
+        </div>
+    </div>
+
+    <!-- Question Box (Top Center) -->
+    <div id="selected-question-box">
+        <span id="question-label">CURRENT QUESTION</span>
+        <span id="question-text">SPIN THE WHEEL!</span>
+    </div>
+
+    <!-- Question Wheel (Right Side) -->
+    <div id="wheel-container">
+        <div class="wheel-pointer"></div>
+        <canvas id="wheel-canvas" width="400" height="400"></canvas>
+        <p class="text-[8px] text-white text-center mt-2">CLICK TO SPIN</p>
+    </div>
+
+    <!-- Result Popup -->
+    <div id="winner-popup" class="panel">
+        <h2 class="text-yellow-400 text-xl mb-4">ITS YOUR TURN!</h2>
+        <div id="winner-name">NAME</div>
+        <div class="flex justify-center gap-4 mt-8">
+            <button onclick="resetToSetup()">EDIT LISTS</button>
+            <button onclick="continueGame()" id="next-btn">NEXT ROUND</button>
+        </div>
+    </div>
+
+    <div class="status-bar">
+        <span>DUCKS: <span id="duck-count">0</span></span>
+        <span id="game-msg">WAITING...</span>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const nameInput = document.getElementById('name-input');
+        const questionInput = document.getElementById('question-input');
+        const setupScreen = document.getElementById('setup-screen');
+        const winnerPopup = document.getElementById('winner-popup');
+        const winnerNameText = document.getElementById('winner-name');
+        const duckCountSpan = document.getElementById('duck-count');
+        const gameMsg = document.getElementById('game-msg');
+        
+        const wheelContainer = document.getElementById('wheel-container');
+        const wheelCanvas = document.getElementById('wheel-canvas');
+        const wheelCtx = wheelCanvas.getContext('2d');
+        const questionText = document.getElementById('question-text');
+        const questionBox = document.getElementById('selected-question-box');
+
+        let names = [];
+        let questions = [];
+        let ducks = [];
+        let gameState = 'setup';
+        let animationId;
+        
+        let reticle = { 
+            x: 0, 
+            y: 0, 
+            target: null, 
+            active: false, 
+            isLockingOn: false,
+            searchTimer: 0,
+            decisionTime: 0 
+        };
+
+        // Wheel State
+        let wheelAngle = 0;
+        let wheelVelocity = 0;
+        let isSpinning = false;
+        const colors = ['#f44336', '#e91e63', '#9c27b0', '#673ab7', '#3f51b5', '#2196f3', '#00bcd4', '#009688', '#4caf50', '#8bc34a', '#cddc39', '#ffeb3b', '#ffc107', '#ff9800', '#ff5722'];
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(freq, type, duration, vol = 0.1) {
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e) {}
+        }
+
+        function playShoot() {
+            playSound(150, 'square', 0.1, 0.2);
+            setTimeout(() => playSound(50, 'sawtooth', 0.2, 0.1), 50);
+        }
+
+        function playWin() {
+            [440, 554, 659, 880, 1108].forEach((f, i) => {
+                setTimeout(() => playSound(f, 'triangle', 0.4, 0.15), i * 120);
+            });
+        }
+
+        class Duck {
+            constructor(name) {
+                this.name = name;
+                this.scale = 1.8; 
+                this.reset();
+            }
+
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = canvas.height + 100;
+                this.targetX = Math.random() * canvas.width;
+                this.targetY = Math.random() * (canvas.height * 0.6);
+                this.speed = 2 + Math.random() * 2.5;
+                this.angle = 0;
+                this.flap = 0;
+                this.isDead = false;
+            }
+
+            update() {
+                if (this.isDead) {
+                    this.y += 15;
+                    this.angle += 0.3;
+                    return;
+                }
+                const dx = this.targetX - this.x;
+                const dy = this.targetY - this.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < 30) {
+                    this.targetX = Math.random() * canvas.width;
+                    this.targetY = Math.random() * (canvas.height * 0.5);
+                } else {
+                    this.x += (dx / dist) * this.speed;
+                    this.y += (dy / dist) * this.speed;
+                }
+                this.flap += 0.25;
+                this.angle = Math.atan2(dy, dx);
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                if (!this.isDead) {
+                    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                    ctx.font = '8px "Press Start 2P"';
+                    const textWidth = ctx.measureText(this.name).width;
+                    ctx.fillRect(-textWidth/2 - 5, -55, textWidth + 10, 16);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(this.name, 0, -42);
+                }
+                if (Math.cos(this.angle) < 0) ctx.scale(-1, 1);
+                ctx.fillStyle = '#654321';
+                ctx.fillRect(-20 * this.scale, -15 * this.scale, 40 * this.scale, 20 * this.scale);
+                ctx.fillStyle = '#2e7d32';
+                ctx.fillRect(10 * this.scale, -25 * this.scale, 15 * this.scale, 15 * this.scale);
+                ctx.fillStyle = '#ffeb3b';
+                ctx.fillRect(25 * this.scale, -20 * this.scale, 10 * this.scale, 5 * this.scale);
+                ctx.fillStyle = '#8d6e63';
+                const flapY = Math.sin(this.flap) * (10 * this.scale / 2);
+                ctx.fillRect(-10 * this.scale, (-10 * this.scale) + flapY, 20 * this.scale, 10 * this.scale);
+                ctx.restore();
+            }
+        }
+
+        // --- WHEEL LOGIC ---
+        function drawWheel() {
+            const centerX = wheelCanvas.width / 2;
+            const centerY = wheelCanvas.height / 2;
+            const radius = centerX - 10;
+            const sliceAngle = (Math.PI * 2) / questions.length;
+
+            wheelCtx.clearRect(0, 0, wheelCanvas.width, wheelCanvas.height);
+
+            questions.forEach((q, i) => {
+                const angle = wheelAngle + i * sliceAngle;
+                wheelCtx.beginPath();
+                wheelCtx.moveTo(centerX, centerY);
+                wheelCtx.arc(centerX, centerY, radius, angle, angle + sliceAngle);
+                wheelCtx.fillStyle = colors[i % colors.length];
+                wheelCtx.fill();
+                wheelCtx.strokeStyle = "#fff";
+                wheelCtx.lineWidth = 2;
+                wheelCtx.stroke();
+
+                wheelCtx.save();
+                wheelCtx.translate(centerX, centerY);
+                wheelCtx.rotate(angle + sliceAngle / 2);
+                wheelCtx.fillStyle = "#fff";
+                wheelCtx.font = "bold 12px Arial";
+                wheelCtx.textAlign = "right";
+                const label = q.length > 15 ? q.substring(0, 12) + "..." : q;
+                wheelCtx.fillText(label, radius - 10, 5);
+                wheelCtx.restore();
+            });
+
+            // Center circle
+            wheelCtx.beginPath();
+            wheelCtx.arc(centerX, centerY, 20, 0, Math.PI * 2);
+            wheelCtx.fillStyle = "#fff";
+            wheelCtx.fill();
+            wheelCtx.stroke();
+        }
+
+        function spinWheel() {
+            if (isSpinning) return;
+            isSpinning = true;
+            wheelVelocity = 0.5 + Math.random() * 0.5;
+            questionText.innerText = "SPINNING...";
+            playSound(300, 'square', 0.1);
+        }
+
+        function updateWheel() {
+            if (wheelVelocity > 0) {
+                wheelAngle += wheelVelocity;
+                wheelVelocity *= 0.985; 
+
+                if (wheelVelocity < 0.002) {
+                    wheelVelocity = 0;
+                    isSpinning = false;
+                    determineWheelResult();
+                }
+                drawWheel();
+            }
+        }
+
+        function determineWheelResult() {
+            const sliceAngle = (Math.PI * 2) / questions.length;
+            let normalized = ( (Math.PI * 1.5) - wheelAngle ) % (Math.PI * 2);
+            if (normalized < 0) normalized += Math.PI * 2;
+            
+            const index = Math.floor(normalized / sliceAngle);
+            const winner = questions[index % questions.length];
+            questionText.innerText = winner;
+            playWin();
+        }
+
+        wheelCanvas.addEventListener('click', spinWheel);
+
+        // --- GAME LOGIC ---
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            if (!reticle.active) {
+                reticle.x = canvas.width / 2;
+                reticle.y = canvas.height / 2;
+            }
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+
+        function startGame() {
+            const nameArr = nameInput.value.split('\n').filter(t => t.trim() !== "");
+            const quesArr = questionInput.value.split('\n').filter(t => t.trim() !== "");
+            
+            if (nameArr.length === 0) return;
+            if (quesArr.length === 0) quesArr.push("No questions set!");
+            
+            names = nameArr;
+            questions = quesArr;
+            ducks = names.map(name => new Duck(name));
+            
+            setupScreen.style.display = 'none';
+            wheelContainer.style.display = 'block';
+            questionBox.style.display = 'block';
+            winnerPopup.classList.remove('active');
+            
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            drawWheel();
+            startHunt();
+            animate();
+        }
+
+        function startHunt() {
+            gameState = 'hunting';
+            gameMsg.innerText = "SCANNING...";
+            reticle.active = true;
+            reticle.isLockingOn = false;
+            reticle.searchTimer = Date.now();
+            reticle.decisionTime = 5000 + Math.random() * 5000; 
+            pickRandomTarget();
+        }
+
+        function pickRandomTarget() {
+            if (gameState !== 'hunting' || reticle.isLockingOn) return;
+            const alive = ducks.filter(d => !d.isDead);
+            if (alive.length > 0) {
+                if (Math.random() < 0.7) {
+                    reticle.target = alive[Math.floor(Math.random() * alive.length)];
+                } else {
+                    reticle.target = { 
+                        x: Math.random() * canvas.width, 
+                        y: Math.random() * (canvas.height * 0.6) 
+                    };
+                }
+            }
+            if (!reticle.isLockingOn) {
+                setTimeout(pickRandomTarget, 800 + Math.random() * 1200);
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Scenery
+            ctx.fillStyle = '#2e7d32';
+            ctx.fillRect(0, canvas.height * 0.75, canvas.width, canvas.height * 0.25);
+            ctx.fillStyle = '#1b5e20';
+            for(let i=0; i<canvas.width + 100; i+= 200) {
+                ctx.beginPath();
+                ctx.arc(i, canvas.height * 0.75, 80, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ducks.forEach(duck => {
+                duck.update();
+                duck.draw();
+            });
+
+            if (reticle.active && reticle.target) {
+                const elapsed = Date.now() - reticle.searchTimer;
+                if (!reticle.isLockingOn && elapsed > reticle.decisionTime) {
+                    const alive = ducks.filter(d => !d.isDead);
+                    if (alive.length > 0) {
+                        reticle.isLockingOn = true;
+                        reticle.target = alive[Math.floor(Math.random() * alive.length)];
+                        gameMsg.innerText = "LOCK ON!";
+                    }
+                }
+
+                const dx = reticle.target.x - reticle.x;
+                const dy = reticle.target.y - reticle.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                const ease = reticle.isLockingOn ? 0.15 : 0.05;
+                reticle.x += dx * ease;
+                reticle.y += dy * ease;
+
+                ctx.strokeStyle = reticle.isLockingOn ? '#ff0000' : '#ffffff';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(reticle.x, reticle.y, 40, 0, Math.PI * 2);
+                ctx.moveTo(reticle.x - 55, reticle.y);
+                ctx.lineTo(reticle.x + 55, reticle.y);
+                ctx.moveTo(reticle.x, reticle.y - 55);
+                ctx.lineTo(reticle.x, reticle.y + 55);
+                ctx.stroke();
+
+                if (reticle.isLockingOn && dist < 10 && !reticle.target.isDead) {
+                    reticle.target.isDead = true;
+                    reticle.active = false;
+                    playShoot();
+                    setTimeout(() => showWinner(reticle.target.name), 800);
+                }
+            }
+
+            updateWheel();
+            duckCountSpan.innerText = ducks.filter(d => !d.isDead).length;
+
+            if (gameState !== 'setup') {
+                animationId = requestAnimationFrame(animate);
+            }
+        }
+
+        function showWinner(name) {
+            gameState = 'winner';
+            gameMsg.innerText = "GOT ONE!";
+            winnerNameText.innerText = name;
+            winnerPopup.classList.add('active');
+            const remaining = names.filter(n => n !== name).length;
+            document.getElementById('next-btn').style.display = remaining > 0 ? 'inline-block' : 'none';
+            playWin();
+        }
+
+        function continueGame() {
+            winnerPopup.classList.remove('active');
+            const wonName = winnerNameText.innerText;
+            names = names.filter(n => n !== wonName);
+            nameInput.value = names.join('\n');
+            ducks = ducks.filter(d => !d.isDead);
+            reticle.target = null;
+            questionText.innerText = "SPIN THE WHEEL!";
+            startHunt();
+        }
+
+        function resetToSetup() {
+            gameState = 'setup';
+            cancelAnimationFrame(animationId);
+            setupScreen.style.display = 'flex';
+            wheelContainer.style.display = 'none';
+            questionBox.style.display = 'none';
+            winnerPopup.classList.remove('active');
+            gameMsg.innerText = "WAITING...";
+        }
+    </script>
+</body>
+</html>

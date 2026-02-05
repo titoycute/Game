@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animated Group Maker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes shuffle {
+            0% { transform: translateY(0); opacity: 0.5; }
+            50% { transform: translateY(-10px); opacity: 1; }
+            100% { transform: translateY(0); opacity: 0.5; }
+        }
+        .animate-shuffle {
+            animation: shuffle 0.1s infinite;
+        }
+        .group-card {
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .member-appear {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .confetti {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background-color: #f00;
+            border-radius: 50%;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-900">
+
+    <div class="max-w-4xl mx-auto p-4 md:p-8">
+        <!-- Header -->
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-indigo-600 mb-2">Team Architect</h1>
+            <p class="text-slate-500">Randomize groups with a touch of magic</p>
+        </header>
+
+        <!-- Configuration Section -->
+        <div id="setup-section" class="bg-white rounded-2xl shadow-xl p-6 mb-8 border border-slate-100">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Enter Names (one per line)</label>
+                    <textarea id="name-input" rows="8" class="w-full p-4 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all" placeholder="John Doe&#10;Jane Smith&#10;Alice Johnson..."></textarea>
+                </div>
+                <div class="flex flex-col justify-center">
+                    <label class="block text-sm font-semibold mb-2">Number of Groups</label>
+                    <input type="number" id="group-count" min="2" value="2" class="w-full p-4 border border-slate-200 rounded-xl mb-6 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    
+                    <button onclick="startGrouping()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-xl shadow-lg transform transition active:scale-95">
+                        Start Grouping
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Selection Stage -->
+        <div id="selection-stage" class="hidden">
+            <div class="flex flex-col items-center mb-8">
+                <h2 id="current-group-label" class="text-2xl font-bold text-slate-700 mb-4">Forming Group 1...</h2>
+                
+                <!-- The "Slot" Animation Container -->
+                <div id="shuffler" class="h-24 w-full max-w-md bg-white border-4 border-indigo-200 rounded-2xl flex items-center justify-center overflow-hidden relative shadow-inner">
+                    <span id="shuffle-text" class="text-3xl font-bold text-indigo-500">Ready?</span>
+                </div>
+
+                <div class="mt-8 flex gap-4">
+                    <button id="pick-btn" onclick="pickNextMember()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-8 py-3 rounded-full font-bold shadow-md transition-all flex items-center gap-2">
+                        <span>Pick Next Member</span>
+                    </button>
+                    <button id="next-group-btn" onclick="goToNextGroup()" class="hidden bg-indigo-500 hover:bg-indigo-600 text-white px-8 py-3 rounded-full font-bold shadow-md transition-all">
+                        Start Next Group
+                    </button>
+                    <button id="show-summary-btn" onclick="showSummary()" class="hidden bg-slate-800 hover:bg-slate-900 text-white px-8 py-3 rounded-full font-bold shadow-md transition-all">
+                        View Final Summary
+                    </button>
+                </div>
+            </div>
+
+            <!-- Current Results Display -->
+            <div id="groups-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Groups will be injected here -->
+            </div>
+        </div>
+
+        <!-- Final Summary Modal -->
+        <div id="summary-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[80vh] overflow-y-auto p-8 shadow-2xl">
+                <h2 class="text-3xl font-black text-center mb-6 text-slate-800">Final Groups</h2>
+                <div id="summary-content" class="space-y-4"></div>
+                <button onclick="location.reload()" class="mt-8 w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-3 rounded-xl transition-colors">
+                    Reset & Start Over
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let players = [];
+        let groups = [];
+        let currentGroupIdx = 0;
+        let isAnimating = false;
+
+        function startGrouping() {
+            const input = document.getElementById('name-input').value;
+            const groupCount = parseInt(document.getElementById('group-count').value);
+            
+            players = input.split('\n').map(n => n.trim()).filter(n => n !== "");
+            
+            if (players.length < groupCount) {
+                alert("Please enter more names than the number of groups!");
+                return;
+            }
+
+            // Shuffle initial list
+            players.sort(() => Math.random() - 0.5);
+
+            // Prepare groups
+            groups = Array.from({ length: groupCount }, () => []);
+            
+            // UI Transition
+            document.getElementById('setup-section').classList.add('hidden');
+            document.getElementById('selection-stage').classList.remove('hidden');
+            
+            renderGroupShells();
+            updateGroupLabel();
+        }
+
+        function renderGroupShells() {
+            const container = document.getElementById('groups-container');
+            container.innerHTML = '';
+            groups.forEach((_, i) => {
+                const div = document.createElement('div');
+                div.id = `group-card-${i}`;
+                div.className = `group-card bg-white p-5 rounded-xl border-2 border-transparent shadow-sm ${i === 0 ? 'border-indigo-400 ring-4 ring-indigo-50/50' : 'opacity-50'}`;
+                div.innerHTML = `
+                    <h3 class="font-bold text-indigo-600 mb-3 flex justify-between">
+                        Group ${i + 1}
+                        <span id="count-${i}" class="text-xs bg-indigo-100 px-2 py-1 rounded text-indigo-500">0 members</span>
+                    </h3>
+                    <ul id="list-${i}" class="space-y-2"></ul>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        async function pickNextMember() {
+            if (isAnimating || players.length === 0) return;
+            
+            isAnimating = true;
+            const pickBtn = document.getElementById('pick-btn');
+            const shuffleText = document.getElementById('shuffle-text');
+            pickBtn.disabled = true;
+            pickBtn.classList.add('opacity-50');
+            shuffleText.classList.add('animate-shuffle');
+
+            // Sound-like visual effect: rapid change of names
+            let duration = 1500;
+            let interval = 80;
+            let elapsed = 0;
+
+            const timer = setInterval(() => {
+                shuffleText.innerText = players[Math.floor(Math.random() * players.length)];
+                elapsed += interval;
+                if (elapsed >= duration) {
+                    clearInterval(timer);
+                    finalizePick();
+                }
+            }, interval);
+        }
+
+        function finalizePick() {
+            const shuffleText = document.getElementById('shuffle-text');
+            const selectedMember = players.pop();
+            
+            shuffleText.classList.remove('animate-shuffle');
+            shuffleText.innerText = selectedMember;
+            shuffleText.classList.add('text-emerald-500', 'scale-110');
+
+            // Add to data
+            groups[currentGroupIdx].push(selectedMember);
+
+            // UI Update
+            setTimeout(() => {
+                const list = document.getElementById(`list-${currentGroupIdx}`);
+                const li = document.createElement('li');
+                li.className = "member-appear bg-slate-50 p-2 rounded-lg text-sm font-medium border border-slate-100 flex items-center";
+                li.innerHTML = `<span class="w-2 h-2 bg-indigo-400 rounded-full mr-2"></span> ${selectedMember}`;
+                list.appendChild(li);
+                
+                document.getElementById(`count-${currentGroupIdx}`).innerText = `${groups[currentGroupIdx].length} members`;
+                
+                shuffleText.classList.remove('text-emerald-500', 'scale-110');
+                shuffleText.innerText = "Ready!";
+                isAnimating = false;
+                pickBtnLogic();
+            }, 600);
+        }
+
+        function pickBtnLogic() {
+            const pickBtn = document.getElementById('pick-btn');
+            const nextBtn = document.getElementById('next-group-btn');
+            const summaryBtn = document.getElementById('show-summary-btn');
+
+            // Check if current group should finish (balanced distribution)
+            const targetSize = Math.ceil((players.length + groups.flat().length) / groups.length);
+            
+            if (players.length === 0) {
+                pickBtn.classList.add('hidden');
+                nextBtn.classList.add('hidden');
+                summaryBtn.classList.remove('hidden');
+                return;
+            }
+
+            // Logic: if current group reached its "turn" size, show next group button
+            // This ensures we fill groups somewhat evenly
+            const currentSize = groups[currentGroupIdx].length;
+            const totalMembers = players.length + groups.flat().length;
+            const minPerGroup = Math.floor(totalMembers / groups.length);
+
+            if (currentSize >= minPerGroup && currentGroupIdx < groups.length - 1) {
+                pickBtn.classList.add('hidden');
+                nextBtn.classList.remove('hidden');
+            } else {
+                pickBtn.disabled = false;
+                pickBtn.classList.remove('opacity-50');
+            }
+        }
+
+        function goToNextGroup() {
+            // Update UI focus
+            document.getElementById(`group-card-${currentGroupIdx}`).classList.remove('border-indigo-400', 'ring-4', 'ring-indigo-50/50');
+            document.getElementById(`group-card-${currentGroupIdx}`).classList.add('opacity-100');
+            
+            currentGroupIdx++;
+            
+            document.getElementById(`group-card-${currentGroupIdx}`).classList.remove('opacity-50');
+            document.getElementById(`group-card-${currentGroupIdx}`).classList.add('border-indigo-400', 'ring-4', 'ring-indigo-50/50');
+            
+            document.getElementById('next-group-btn').classList.add('hidden');
+            document.getElementById('pick-btn').classList.remove('hidden');
+            document.getElementById('pick-btn').disabled = false;
+            document.getElementById('pick-btn').classList.remove('opacity-50');
+            
+            updateGroupLabel();
+            
+            // Scroll to the active group card
+            document.getElementById(`group-card-${currentGroupIdx}`).scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function updateGroupLabel() {
+            document.getElementById('current-group-label').innerText = `Forming Group ${currentGroupIdx + 1}...`;
+        }
+
+        function showSummary() {
+            const modal = document.getElementById('summary-modal');
+            const content = document.getElementById('summary-content');
+            content.innerHTML = '';
+
+            groups.forEach((group, i) => {
+                const groupDiv = document.createElement('div');
+                groupDiv.className = "bg-slate-50 p-6 rounded-2xl border border-slate-200";
+                groupDiv.innerHTML = `
+                    <h4 class="font-bold text-lg text-indigo-600 mb-2">Group ${i + 1}</h4>
+                    <p class="text-slate-600">${group.join(', ')}</p>
+                `;
+                content.appendChild(groupDiv);
+            });
+
+            modal.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
